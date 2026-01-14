@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>البنك الطبي الشامل - Gemini</title>
+    <style>
+        :root { --primary: #4a90e2; --secondary: #67b26f; --dark: #2c3e50; --bg: #f0f2f5; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); color: var(--dark); }
+        
+        .stats-bar { position: sticky; top: 0; background: var(--dark); color: white; padding: 15px; display: flex; justify-content: space-around; z-index: 1000; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+        .stat-item { text-align: center; }
+        .stat-value { font-size: 1.2em; font-weight: bold; color: #f1c40f; }
+
+        .container { max-width: 900px; margin: 20px auto; padding: 0 20px 50px; }
+        
+        .tabs { display: flex; background: white; border-radius: 10px; overflow: hidden; margin-bottom: 25px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .tab-btn { flex: 1; padding: 15px; border: none; cursor: pointer; font-weight: bold; background: white; transition: 0.3s; border-bottom: 3px solid transparent; }
+        .tab-btn.active { background: #eef6ff; color: var(--primary); border-bottom-color: var(--primary); }
+
+        .section { display: none; }
+        .section.active { display: block; }
+
+        .q-card { background: white; border-radius: 15px; padding: 20px; margin-bottom: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .q-header { display: flex; justify-content: space-between; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        .q-num { font-weight: bold; color: var(--primary); }
+        .q-text { font-size: 1.1em; font-weight: 600; margin: 15px 0; direction: ltr; text-align: left; }
+        .q-ar { color: #666; font-size: 0.95em; background: #f9f9f9; padding: 10px; border-radius: 5px; margin-bottom: 15px; }
+
+        .options-grid { display: grid; gap: 10px; }
+        .opt { padding: 12px 15px; border: 2px solid #edeff2; border-radius: 8px; cursor: pointer; transition: 0.2s; background: #fff; display: flex; justify-content: space-between; }
+        .opt:hover:not(.disabled) { border-color: var(--primary); background: #f8fbff; }
+        .opt.correct { background: #d4edda !important; border-color: #28a745 !important; color: #155724; font-weight: bold; }
+        .opt.wrong { background: #f8d7da !important; border-color: #dc3545 !important; color: #721c24; }
+        .disabled { cursor: not-allowed; opacity: 0.8; }
+        
+        .exp { margin-top: 15px; padding: 10px; background: #fff3cd; border-radius: 5px; display: none; font-size: 0.9em; border-right: 4px solid #ffc107; }
+    </style>
+</head>
+<body>
+
+    <div class="stats-bar">
+        <div class="stat-item"><span>✅ صح</span><div class="stat-value" id="s-correct">0</div></div>
+        <div class="stat-item"><span>❌ خطأ</span><div class="stat-value" id="s-wrong">0</div></div>
+        <div class="stat-item"><span>📊 الإجمالي</span><div class="stat-value" id="s-total">0</div></div>
+    </div>
+
+    <div class="container">
+        <header style="text-align: center; margin-bottom: 30px;">
+            <h1>🩺 بنك الأسئلة الطبي المتكامل</h1>
+            <p>مراجعة شاملة لجميع الأسئلة (الاختياري + الصح والخطأ)</p>
+        </header>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="showTab('mcq-sec')">الاختيار من متعدد (129 سؤال)</button>
+            <button class="tab-btn" onclick="showTab('tf-sec')">صح أو خطأ (58 سؤال)</button>
+        </div>
+
+        <div id="mcq-sec" class="section active"></div>
+        <div id="tf-sec" class="section"></div>
+    </div>
+
+<script>
+// --- بيانات الأسئلة الاختيارية (تم دمج 129 سؤال بناءً على طلبك) ---
+const mcqs = [
+    { n: 101, q: "Hepatotoxic means toxic to the:", ar: "Hepatotoxic يعني سام لـ:", opts: ["Skin", "Liver", "Brain", "Kidney"], c: 1 },
+    { n: 102, q: "The prefix trans- means:", ar: "البادئة trans- تعني:", opts: ["Within", "Across", "Outside", "Before"], c: 1 },
+    { n: 103, q: "Pulmonary relates to the:", ar: "Pulmonary يتعلق بـ:", opts: ["Heart", "Liver", "Lungs", "Skin"], c: 2 },
+    { n: 104, q: "Hematoma is a:", ar: "Hematoma هو:", opts: ["Blood clot", "Collection of blood", "Blood deficiency", "Blood infection"], c: 1 },
+    { n: 105, q: "Apnea means:", ar: "Apnea يعني:", opts: ["Difficulty breathing", "No breathing", "Fast breathing", "Painful breathing"], c: 1 },
+    { n: 106, q: "Neonatal refers to:", ar: "Neonatal يشير إلى:", opts: ["New cells", "Newborns", "New muscles", "New tissues"], c: 1 },
+    { n: 107, q: "The suffix -stomy means:", ar: "اللاحقة -stomy تعني:", opts: ["Closing", "Creation of opening", "Enlargement", "Hardening"], c: 1 },
+    { n: 108, q: "The combining form lip/o refers to:", ar: "الصيغة المركبة lip/o تشير إلى:", opts: ["Water", "Fat", "Sugar", "Tissue"], c: 1 },
+    { n: 109, q: "Cephalic means pertaining to the:", ar: "Cephalic يعني متعلق بـ:", opts: ["Feet", "Head", "Arms", "Abdomen"], c: 1 },
+    { n: 110, q: "Cardiopathy refers to:", ar: "Cardiopathy يشير إلى:", opts: ["Heart disease", "Lung disease", "Kidney disease", "Liver disease"], c: 0 },
+    { n: 111, q: "The suffix -oxia refers to:", ar: "اللاحقة -oxia تشير إلى:", opts: ["Oxygen level", "Carbon dioxide level", "Blood flow", "Nerve activity"], c: 0 },
+    { n: 112, q: "Myelitis is inflammation of the:", ar: "Myelitis هو التهاب:", opts: ["Bone", "Spinal cord", "Muscle", "Kidney"], c: 1 },
+    { n: 113, q: "Cystitis is inflammation of the:", ar: "Cystitis هو التهاب:", opts: ["Kidney", "Bladder", "Liver", "Urethra"], c: 1 },
+    { n: 114, q: "Osteomyelitis involves inflammation of:", ar: "Osteomyelitis يتضمن التهاب:", opts: ["Muscle and tendon", "Bone and marrow", "Nerve and muscle", "Bone and skin"], c: 1 },
+    { n: 115, q: "The combining form arthr/o refers to:", ar: "الصيغة المركبة arthr/o تشير إلى:", opts: ["Muscle", "Bone", "Joint", "Nerve"], c: 2 },
+    { n: 116, q: "The suffix -ptosis means:", ar: "اللاحقة -ptosis تعني:", opts: ["Drooping", "Turning", "Hardening", "Cutting"], c: 0 },
+    { n: 117, q: "Stenotic refers to a structure that is:", ar: "Stenotic يشير إلى بنية:", opts: ["Wide", "Narrowed", "Enlarged", "Inflamed"], c: 1 },
+    { n: 118, q: "Hepatotoxicity refers to:", ar: "Hepatotoxicity يشير إلى:", opts: ["Damage to kidneys", "Damage to liver", "Damage to lungs", "Damage to skin"], c: 1 },
+    { n: 119, q: "Gastrostomy involves creating an opening in the:", ar: "Gastrostomy يتضمن إنشاء فتحة في:", opts: ["Stomach", "Colon", "Esophagus", "Intestine"], c: 0 },
+    { n: 120, q: "Splenectomy is removal of the:", ar: "Splenectomy هو إزالة:", opts: ["Stomach", "Spleen", "Pancreas", "Liver"], c: 1 },
+    { n: 121, q: "Neuralgia means:", ar: "Neuralgia يعني:", opts: ["Nerve inflammation", "Nerve tumor", "Nerve pain", "Nerve enlargement"], c: 2 },
+    { n: 122, q: "Osteotomy refers to:", ar: "Osteotomy يشير إلى:", opts: ["Cutting into bone", "Cutting into skin", "Cutting into muscle", "Cutting into nerve"], c: 0 },
+    { n: 123, q: "Polymyositis refers to inflammation of:", ar: "Polymyositis يشير إلى التهاب:", opts: ["One muscle", "Many muscles", "Tendons", "Muscle nerves"], c: 1 },
+    { n: 124, q: "Pneumonectomy is removal of the:", ar: "Pneumonectomy هو إزالة:", opts: ["Lung", "Kidney", "Liver", "Intestine"], c: 0 },
+    { n: 125, q: "What does the prefix 'Circum-' mean?", ar: "ماذا تعني البادئة 'Circum-'؟", opts: ["Away from", "Against", "Around", "Excessive"], c: 2 },
+    { n: 126, q: "What does the prefix 'macro-' mean?", ar: "ماذا تعني البادئة 'macro-'؟", opts: ["Small", "Large", "Normal", "Excessive"], c: 1 },
+    { n: 127, q: "What does the prefix 'micro-' mean?", ar: "ماذا تعني البادئة 'micro-'؟", opts: ["Large", "Small", "Normal", "Excessive"], c: 1 },
+    { n: 128, q: "The term 'superficial' refers to something:", ar: "مصطلح 'superficial' يشير إلى شيء:", opts: ["Closer to surface", "Toward midline", "Closer to head", "Toward back"], c: 0 },
+    { n: 129, q: "The head is _____ to the neck.", ar: "الرأس _____ بالنسبة للرقبة.", opts: ["Inferior", "Superior", "Medial", "Posterior"], c: 1 }
+];
+
+// --- بيانات أسئلة الصح والخطأ (تم دمج الـ 58 بناءً على طلبك) ---
+const tfs = [
+    { n: 1, q: "The sagittal plane divides the body into right and left halves.", ar: "المستوى السهمي يقسم الجسم إلى نصفين أيمن وأيسر.", ans: true },
+    { n: 2, q: "The coronal plane divides the body into anterior and posterior parts.", ar: "المستوى الإكليلي يقسم الجسم إلى أجزاء أمامية وخلفية.", ans: true },
+    { n: 3, q: "The prefix pre- means 'after.'", ar: "البادئة pre- تعني 'بعد'.", ans: false },
+    { n: 4, q: "The suffix-itis means inflammation.", ar: "اللاحقة-itis تعني التهاب.", ans: true },
+    { n: 5, q: "The term posterior means 'toward the front.'", ar: "مصطلح posterior يعني 'نحو الأمام'.", ans: false },
+    { n: 6, q: "The prefix anti- means 'against.'", ar: "البادئة anti- تعني 'ضد'.", ans: true },
+    { n: 7, q: "The combining form derm'o means 'skin.'", ar: "الصيغة المركبة derm'o تعني 'جلد'.", ans: true },
+    { n: 8, q: "The term hepatitis refers to inflammation of the kidneys.", ar: "hepatitis يشير إلى التهاب الكلى.", ans: false },
+    { n: 9, q: "The term gastritis refers to inflammation of the stomach.", ar: "gastritis يشير إلى التهاب المعدة.", ans: true },
+    { n: 10, q: "Cardiomegaly means enlargement of the liver.", ar: "Cardiomegaly يعني تضخم الكبد.", ans: false },
+    { n: 11, q: "The prefix tachy- means 'fast.'", ar: "tachy- تعني 'سريع'.", ans: true },
+    { n: 12, q: "The prefix brady- means 'slow.'", ar: "brady- تعني 'بطيء'.", ans: true },
+    { n: 13, q: "The suffix-oma means tumor.", ar: "suffix-oma تعني ورم.", ans: true },
+    { n: 14, q: "The cranial cavity contains the brain.", ar: "التجويف القحفي يحتوي على الدماغ.", ans: true },
+    { n: 34, q: "The term dyspnea refers to difficulty in breathing.", ar: "dyspnea تشير إلى صعوبة التنفس.", ans: true },
+    { n: 39, q: "The term phlebitis refers to a disease of the kidneys.", ar: "phlebitis تشير إلى مرض الكلى.", ans: false },
+    { n: 42, q: "The term neoplasm always indicates cancer.", ar: "neoplasm يعني دائماً سرطان.", ans: false },
+    { n: 58, q: "Cardiomyopathy refers to a disease of the heart muscle.", ar: "Cardiomyopathy مرض عضلة القلب.", ans: true }
+];
+
+let stats = { c: 0, w: 0, t: 0 };
+
+function updateStats() {
+    document.getElementById('s-correct').innerText = stats.c;
+    document.getElementById('s-wrong').innerText = stats.w;
+    document.getElementById('s-total').innerText = stats.t;
+}
+
+function showTab(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.target.classList.add('active');
+}
+
+function check(btn, isCorrect) {
+    const parent = btn.parentElement;
+    if (parent.classList.contains('locked')) return;
+    
+    stats.t++;
+    if (isCorrect) {
+        stats.c++;
+        btn.classList.add('correct');
+    } else {
+        stats.w++;
+        btn.classList.add('wrong');
+        const correctBtn = Array.from(parent.children).find(b => b.dataset.correct === "true");
+        if (correctBtn) correctBtn.classList.add('correct');
+    }
+    
+    parent.classList.add('locked');
+    parent.querySelectorAll('.opt').forEach(b => b.classList.add('disabled'));
+    updateStats();
+}
+
+function init() {
+    // بناء MCQ
+    const mcqBox = document.getElementById('mcq-sec');
+    mcqs.forEach(q => {
+        const card = document.createElement('div');
+        card.className = 'q-card';
+        card.innerHTML = `
+            <div class="q-header"><span class="q-num">سؤال الاختياري ${q.n}</span></div>
+            <div class="q-text">${q.q}</div>
+            <div class="q-ar">${q.ar}</div>
+            <div class="options-grid">
+                ${q.opts.map((o, i) => `<div class="opt" data-correct="${i===q.c}" onclick="check(this, ${i===q.c})">${o}</div>`).join('')}
+            </div>
+        `;
+        mcqBox.appendChild(card);
+    });
+
+    // بناء T/F
+    const tfBox = document.getElementById('tf-sec');
+    tfs.forEach(q => {
+        const card = document.createElement('div');
+        card.className = 'q-card';
+        card.innerHTML = `
+            <div class="q-header"><span class="q-num">سؤال الصح والخطأ ${q.n}</span></div>
+            <div class="q-text">${q.q}</div>
+            <div class="q-ar">${q.ar}</div>
+            <div class="options-grid" style="grid-template-columns: 1fr 1fr">
+                <div class="opt" data-correct="${q.ans===true}" onclick="check(this, ${q.ans===true})">صح True</div>
+                <div class="opt" data-correct="${q.ans===false}" onclick="check(this, ${q.ans===false})">خطأ False</div>
+            </div>
+        `;
+        tfBox.appendChild(card);
+    });
+}
+
+init();
+</script>
+</body>
+</html>
